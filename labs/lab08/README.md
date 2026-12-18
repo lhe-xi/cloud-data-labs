@@ -1,8 +1,16 @@
-# 实验 08 · 基线核验与旧索引恢复
+# 实验 08 · 数据治理与可信发布
 
-对应教师 BDP 的 7ffdf1ebc71a62693eabb6f548687194d132135d。使用 Windows、Python 3.12 和课程虚拟环境。先在同一工作区完成实验 01 至 07，保留登记身份、冻结评价、当前 SQLite 运行及 HTTP 记录。请先完成手册规定的独立预测。运行前另存已有实验八输出，每次基线会写入同一路径。
+基于教师 BDP 7ffdf1ebc71a62693eabb6f548687194d132135d。在本人已完成 01 至 07 的课程目录中运行，使用 Windows、Python 3.12、课程依赖与本人登记信息。保持冻结代码的实际路径、换行和哈希。首次运行前按手册独立完成预测。
 
-在课程根目录的 PowerShell 中执行以下命令。
+## 版本与目录
+
+- 基线提交 fbabe88a7b0b1c63c46a16d2f5633ad182e64534 保留八项检查。先运行基线，将 outputs/lab08/release_checks.json 和配套原生记录归档。前序检索和服务改动见 previous.diff。
+- 本版保留基线并加入 silver_lineage。本人提供核对逻辑、修正返回值和审查状态筛选。Codex 协助接入、构建临时测试和归档。governance.diff 仅供比对，本版本不重复打补丁。
+- 仅将本目录置于课程根目录下的 labs/lab08，并在已保存原版后使用对应版本的 coursekit/governance.py。不要覆盖本人前序数据、冻结文件或个人源码。
+
+## PowerShell 复现
+
+每条命令结束检查退出码，发生未预期的失败先保留原始记录。切换版本后重新设置工作目录和下列环境。
 
 ```powershell
 $env:PYTHONUTF8='1'
@@ -14,9 +22,13 @@ $p='.\.venv\Scripts\python.exe'
 & $p -m coursekit capture --lab 08 --stage probe-block-01 -- $p labs/lab08/evidence_probe_01.py
 ```
 
-- inventory.py 由 Codex 辅助编写，读取上游报告身份并导出文件摘要，供逐份核对。它不参与发布门禁。
-- evidence_probe_01.py 来自教师手册第 6.1 节。仅改变临时语料末尾字节，记录异常与重建后版本。预期异常被捕获，子进程成功退出表示复现实验完整执行。
-- coursekit/governance.py 保留教师八项基线。此提交未包含独立第九项扩展或审核状态实验。previous.diff 只记录早先实验 05 至 07 的检索与服务改动，已包含在父版本，无需重复应用。
+以下命令适用于扩展版。临时目录试验不会回写主文档或主 Parquet。
 
-实际结果留在本地 outputs/lab08。证据中的学号、报告、截图、数据库和个人路径均不随本目录发布。
+```powershell
+$env:BDP_EXPERIMENT_ID='07'
+& $p -m coursekit capture --lab 08 --stage cache-restart -- $p labs/lab08/cache_restart.py
+& $p -m coursekit capture --lab 08 --stage silver-variation -- $p labs/lab08/lineage_test.py
+& $p -m coursekit capture --lab 08 --stage status-compare -- $p labs/lab08/quarantine_probe.py
+```
 
+inventory.py 记录输入摘要。手册第 6.1 节探针验证旧索引失效与恢复。缓存测试在两个新进程直接调用服务函数，内层响应沿用 07，外层 capture 记录 08。失配试验捕获预期异常后恢复副本并重新调用本人函数。状态试验只检索固定标记，无工具执行。原始 JSON、HTML 和个人信息仅在本地保留。

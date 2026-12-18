@@ -151,6 +151,22 @@ def validate_http_evidence(report, index=None):
             'index_version': index['index_version'], 'source_sha256': index['source_sha256'], 'stats_sha256': stats_hash}
 
 
+def silver_lineage():
+    silver_path = DATA / "manifests/silver.json"
+    latest_path = DATA / "state/latest.json"
+    parquet_path = DATA / "silver/events.parquet"
+
+    silver = read_json(silver_path)
+    latest = read_json(latest_path)
+    actual_sha = sha256(parquet_path)
+
+    require_check(actual_sha == silver["silver_sha256"], "silver_sha256 校验不匹配")
+    require_check(actual_sha == latest["source_sha256"], "source_sha256 校验不匹配")
+
+    # 记录实际摘要与行数
+    return {"actual_sha": actual_sha, "rows": silver["rows"]}
+
+
 def lab08() -> dict:
     require_identity()
     checks = []
@@ -236,7 +252,7 @@ def lab08() -> dict:
     for name, operation in [("identity_evidence", identity_evidence_check), ("artifact_integrity", manifest_check), ("permission_boundary", permission_check),
                             ("injection_quarantine", injection_check), ("version_and_cache", version_check),
                             ("replay_and_rollback", validate_replay_state), ("frozen_test_evaluation", evaluation_check),
-                            ("http_service_evidence", service_check)]:
+                            ("http_service_evidence", service_check), ("silver_lineage", silver_lineage)]:
         check(name, operation)
     passed = all(row["passed"] for row in checks)
     report = {"created_at": datetime.now(timezone.utc).isoformat(), "release_ready": passed, "serving_generator": "extractive",

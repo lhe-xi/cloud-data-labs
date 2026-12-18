@@ -1,0 +1,40 @@
+diff --git a/coursekit/intelligence.py b/coursekit/intelligence.py
+index 97bec1b..d213e06 100644
+--- a/coursekit/intelligence.py
++++ b/coursekit/intelligence.py
+@@ -263,7 +263,7 @@ def search(question: str, role: str = "public", k: int = DEFAULT_K, method: str
+         raise ValueError("Unknown retrieval method")
+     index = load_index() if index is None else index
+     # Filter BEFORE ranking, so private hits cannot occupy public top-k or reach the generator.
+-    allowed = [i for i, c in enumerate(index["chunks"]) if role == "internal" or c["visibility"] == "public"]
++    allowed = [i for i, c in enumerate(index["chunks"]) if c.get("visibility") in ["public", "internal"] and (role == "internal" or (role == "public" and c.get("visibility") == "public"))]
+     if not allowed:
+         return []
+     query_counts = Counter(terms(question))
+@@ -345,7 +345,12 @@ def answer(question: str, role: str = "public", generator: str = "extractive", k
+               "citations": [], "answer": "当前可访问资料中没有足够依据，无法回答。"}
+     if reason:
+         return result
+-    evidence = hits[:min(2, len(hits))]
++    evidence = []
++    if len(hits) >= 1:
++        evidence.append(hits[0])  # 保留第一条
++        # 先确认第二条存在，且分数达标时才加入
++        if len(hits) >= 2 and hits[1]["lexical_cosine"] >= 0.15:
++            evidence.append(hits[1])
+     citations = [{"doc_id": h["doc_id"], "version": h["version"], "chunk_id": h["chunk_id"]} for h in evidence]
+     if generator == "extractive":
+         result["answer"] = "证据摘录（非大语言模型）：\n" + "\n".join(
+diff --git a/coursekit/service.py b/coursekit/service.py
+index ef7b150..4c1cdfa 100644
+--- a/coursekit/service.py
++++ b/coursekit/service.py
+@@ -97,7 +97,7 @@ def ask_payload(question: str, role: str = 'public') -> dict:
+     student = require_identity()
+     index = current_index()  # Validate before every cache lookup.
+     normalized = ' '.join(question.split())
+-    use_stats = normalized in {'查询实时服务统计', '各服务有多少请求'}
++    use_stats = normalized in {'查询实时服务统计', '各服务有多少请求', '查看平台请求统计'}
+     stats = stats_payload(index) if use_stats else None
+     key = cache_key(normalized, role, index['source_sha256'], index['index_version'],
+                     stats_version=stats['data_version'] if stats else '',
